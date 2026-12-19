@@ -34,6 +34,7 @@ function useElapsed(startedAt: number | null, finishedAt: number | null, running
 export function SoloScreen() {
   useSoloGame(true)
   const snapshot = useGameStore((state) => state.snapshot)
+  const [revealedKey, setRevealedKey] = useState<number | null>(null)
   useGameFeedback(snapshot)
   const elapsed = useElapsed(
     snapshot?.startedAt ?? null,
@@ -59,6 +60,10 @@ export function SoloScreen() {
   const playing = snapshot.status === 'playing'
   const totalPairs = DIFFICULTIES[snapshot.difficulty].pairs
   const pairsFound = snapshot.players.reduce((total, player) => total + player.pairs, 0)
+  const finishedKey = snapshot.status === 'finished' ? (snapshot.finishedAt ?? 0) : null
+  const showBoard = finishedKey !== null && revealedKey === finishedKey
+  const toggleBoard = () =>
+    setRevealedKey((current) => (current === finishedKey ? null : finishedKey))
 
   return (
     <main className="app-screen safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-5xl flex-col gap-2.5 px-3 pt-2 sm:gap-3 sm:px-5 sm:pt-4">
@@ -72,64 +77,80 @@ export function SoloScreen() {
       {playing && <TurnBanner snapshot={snapshot} meId={SOLO_PLAYER_ID} />}
 
       {snapshot.status === 'finished' && (
-        <FinishCard
-          snapshot={snapshot}
-          meId={SOLO_PLAYER_ID}
-          mode="solo"
-          onRematch={() => {
-            unlockAudio()
-            soloService.restart(snapshot.difficulty)
-          }}
-          onHome={goHome}
-        />
-      )}
-
-      {playing && (
-        <div className="mx-auto grid w-full max-w-md grid-cols-3 gap-2">
-          <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-white bg-white/80 px-2 py-1.5">
-            <Layers size={18} className="shrink-0 text-[#236d48]" aria-hidden="true" />
-            <span>
-              <span className="block text-lg font-black leading-none text-[#236d48]">
-                {pairsFound}/{totalPairs}
-              </span>
-              <span className="block text-[0.65rem] font-extrabold text-ink-soft">parejas</span>
-            </span>
-          </div>
-          <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-white bg-white/80 px-2 py-1.5">
-            <MousePointerClick size={18} className="shrink-0 text-berry" aria-hidden="true" />
-            <span>
-              <span className="block text-lg font-black leading-none text-berry">
-                {snapshot.moves}
-              </span>
-              <span className="block text-[0.65rem] font-extrabold text-ink-soft">
-                {snapshot.moves === 1 ? 'intento' : 'intentos'}
-              </span>
-            </span>
-          </div>
-          <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-white bg-white/80 px-2 py-1.5">
-            <Clock size={18} className="shrink-0 text-[#5b3f8a]" aria-hidden="true" />
-            <span>
-              <span className="block text-lg font-black leading-none text-[#5b3f8a]">
-                {formatTime(elapsed)}
-              </span>
-              <span className="block text-[0.65rem] font-extrabold text-ink-soft">tiempo</span>
-            </span>
-          </div>
+        <div className="flex flex-1 flex-col justify-center gap-3 py-1">
+          <FinishCard
+            snapshot={snapshot}
+            meId={SOLO_PLAYER_ID}
+            mode="solo"
+            boardVisible={showBoard}
+            onToggleBoard={toggleBoard}
+            onRematch={() => {
+              setRevealedKey(null)
+              unlockAudio()
+              soloService.restart(snapshot.difficulty)
+            }}
+            onHome={goHome}
+          />
+          {showBoard && (
+            <CardBoard
+              id="finished-board"
+              snapshot={snapshot}
+              canFlip={false}
+              onFlip={() => undefined}
+              className="relative"
+            />
+          )}
         </div>
       )}
 
-      <div className="relative flex flex-1 flex-col justify-center py-1">
-        {playing && <GridBackdrop />}
-        <CardBoard
-          snapshot={snapshot}
-          canFlip={playing && !snapshot.resolving}
-          onFlip={(cardId) => {
-            unlockAudio()
-            soloService.flip(cardId)
-          }}
-          className="relative"
-        />
-      </div>
+      {playing && (
+        <>
+          <div className="mx-auto grid w-full max-w-md grid-cols-3 gap-2">
+            <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-white bg-white/80 px-2 py-1.5">
+              <Layers size={18} className="shrink-0 text-[#236d48]" aria-hidden="true" />
+              <span>
+                <span className="block text-lg font-black leading-none text-[#236d48]">
+                  {pairsFound}/{totalPairs}
+                </span>
+                <span className="block text-[0.65rem] font-extrabold text-ink-soft">parejas</span>
+              </span>
+            </div>
+            <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-white bg-white/80 px-2 py-1.5">
+              <MousePointerClick size={18} className="shrink-0 text-berry" aria-hidden="true" />
+              <span>
+                <span className="block text-lg font-black leading-none text-berry">
+                  {snapshot.moves}
+                </span>
+                <span className="block text-[0.65rem] font-extrabold text-ink-soft">
+                  {snapshot.moves === 1 ? 'intento' : 'intentos'}
+                </span>
+              </span>
+            </div>
+            <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-white bg-white/80 px-2 py-1.5">
+              <Clock size={18} className="shrink-0 text-[#5b3f8a]" aria-hidden="true" />
+              <span>
+                <span className="block text-lg font-black leading-none text-[#5b3f8a]">
+                  {formatTime(elapsed)}
+                </span>
+                <span className="block text-[0.65rem] font-extrabold text-ink-soft">tiempo</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="relative flex flex-1 flex-col justify-center py-1">
+            <GridBackdrop />
+            <CardBoard
+              snapshot={snapshot}
+              canFlip={!snapshot.resolving}
+              onFlip={(cardId) => {
+                unlockAudio()
+                soloService.flip(cardId)
+              }}
+              className="relative"
+            />
+          </div>
+        </>
+      )}
 
       <AppFooter className="mt-2" />
     </main>

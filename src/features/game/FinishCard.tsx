@@ -1,4 +1,4 @@
-import { Clock, Home, Layers, RotateCcw, Star, Trophy, Users } from 'lucide-react'
+import { Clock, Eye, EyeOff, Home, Layers, RotateCcw, Star, Trophy, Users } from 'lucide-react'
 import { Button } from '../../components/Button'
 import type { GameSnapshot } from '../../types/game'
 import { DIFFICULTIES, sortedRanking } from '../../types/game'
@@ -14,6 +14,10 @@ interface FinishCardProps {
   onRematch?: () => void
   onLobby?: () => void
   onHome?: () => void
+  /** Whether the finished board is currently revealed under the result. */
+  boardVisible?: boolean
+  /** Shows the optional "Ver cartas" / "Ocultar cartas" toggle when provided. */
+  onToggleBoard?: () => void
   className?: string
 }
 
@@ -25,6 +29,8 @@ export function FinishCard({
   onRematch,
   onLobby,
   onHome,
+  boardVisible = false,
+  onToggleBoard,
   className,
 }: FinishCardProps) {
   const best = Math.max(0, ...snapshot.players.map((player) => player.pairs))
@@ -179,6 +185,21 @@ export function FinishCard({
         >
           Esperando que el anfitrión decida si jugamos otra vez…
         </p>
+      )}
+
+      {onToggleBoard && (
+        <Button
+          variant="soft"
+          size="lg"
+          block
+          className="mt-2"
+          onClick={onToggleBoard}
+          aria-expanded={boardVisible}
+          aria-controls={boardVisible ? 'finished-board' : undefined}
+          icon={boardVisible ? <EyeOff size={22} /> : <Eye size={22} />}
+        >
+          {boardVisible ? 'Ocultar cartas' : 'Ver cartas'}
+        </Button>
       )}
     </section>
   )

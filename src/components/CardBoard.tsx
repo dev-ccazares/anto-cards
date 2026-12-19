@@ -7,6 +7,7 @@ interface CardBoardProps {
   canFlip: boolean
   onFlip: (cardId: string) => void
   className?: string
+  id?: string
 }
 
 const GRID_CLASSES: Record<GameSnapshot['difficulty'], string> = {
@@ -15,13 +16,14 @@ const GRID_CLASSES: Record<GameSnapshot['difficulty'], string> = {
   hard: 'max-w-xl grid-cols-4 sm:grid-cols-5',
 }
 
-export function CardBoard({ snapshot, canFlip, onFlip, className }: CardBoardProps) {
+export function CardBoard({ snapshot, canFlip, onFlip, className, id }: CardBoardProps) {
   const disabled = !canFlip || snapshot.resolving || snapshot.status !== 'playing'
   const flipped = new Set(snapshot.flippedCardIds)
   const playersById = new Map(snapshot.players.map((player) => [player.id, player]))
 
   return (
     <div
+      id={id}
       role="group"
       aria-label="Tablero de cartas"
       className={cn(

@@ -26,7 +26,6 @@ import { useWakeLock } from '../../hooks/useWakeLock'
 import { clientService, type ClientStatus } from '../../services/connection/clientService'
 import { useGameStore } from '../../stores/gameStore'
 import { DIFFICULTIES } from '../../types/game'
-import { cn } from '../../utils/cn'
 
 export function GuestScreen() {
   useGuestConnection(true)
@@ -39,6 +38,7 @@ export function GuestScreen() {
   useWakeLock(status === 'connected')
   useGameFeedback(snapshot)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [revealedKey, setRevealedKey] = useState<number | null>(null)
 
   if (!roomId || !playerId) {
     return (
@@ -77,6 +77,10 @@ export function GuestScreen() {
   const connection = clientConnectionInfo(status as ClientStatus)
   const reconnecting = status === 'reconnecting' || status === 'offline'
   const playing = snapshot?.status === 'playing'
+  const finishedKey = snapshot?.status === 'finished' ? (snapshot.finishedAt ?? 0) : null
+  const showBoard = finishedKey !== null && revealedKey === finishedKey
+  const toggleBoard = () =>
+    setRevealedKey((current) => (current === finishedKey ? null : finishedKey))
   const canFlip =
     status === 'connected' &&
     playing &&
@@ -151,22 +155,42 @@ export function GuestScreen() {
         </div>
       ) : (
         <div className="mx-auto flex w-full flex-1 flex-col gap-2.5">
-          {playing && snapshot && <TurnBanner snapshot={snapshot} meId={playerId} />}
-          <ScoreBoard snapshot={snapshot} meId={playerId} />
-
-          {snapshot.status === 'finished' && (
-            <FinishCard snapshot={snapshot} meId={playerId} mode="guest" className="mt-1" />
+          {playing && snapshot && (
+            <>
+              <TurnBanner snapshot={snapshot} meId={playerId} />
+              <ScoreBoard snapshot={snapshot} meId={playerId} />
+              <div className="relative flex flex-1 flex-col justify-center py-1">
+                <GridBackdrop />
+                <CardBoard
+                  snapshot={snapshot}
+                  canFlip={canFlip}
+                  onFlip={(cardId) => clientService.flip(cardId)}
+                  className="relative"
+                />
+              </div>
+            </>
           )}
 
-          <div className="relative flex flex-1 flex-col justify-center py-1">
-            {playing && <GridBackdrop />}
-            <CardBoard
-              snapshot={snapshot}
-              canFlip={canFlip}
-              onFlip={(cardId) => clientService.flip(cardId)}
-              className={cn('relative', !playing && 'opacity-70')}
-            />
-          </div>
+          {snapshot.status === 'finished' && (
+            <div className="flex flex-1 flex-col justify-center gap-3 py-1">
+              <FinishCard
+                snapshot={snapshot}
+                meId={playerId}
+                mode="guest"
+                boardVisible={showBoard}
+                onToggleBoard={toggleBoard}
+              />
+              {showBoard && (
+                <CardBoard
+                  id="finished-board"
+                  snapshot={snapshot}
+                  canFlip={false}
+                  onFlip={() => undefined}
+                  className="relative"
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
 

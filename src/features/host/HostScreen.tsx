@@ -23,7 +23,6 @@ import { hostService, type HostStatus } from '../../services/connection/hostServ
 import { useAppStore } from '../../stores/appStore'
 import { useGameStore } from '../../stores/gameStore'
 import { DIFFICULTIES } from '../../types/game'
-import { cn } from '../../utils/cn'
 
 export function HostScreen() {
   useHostConnection(true)
@@ -34,6 +33,7 @@ export function HostScreen() {
   const status = useGameStore((state) => state.status)
   useGameFeedback(snapshot)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [revealedKey, setRevealedKey] = useState<number | null>(null)
 
   if (!snapshot || !roomId || !hostPlayerId) {
     return (
@@ -47,6 +47,10 @@ export function HostScreen() {
   const lobby = snapshot.status === 'lobby'
   const playing = snapshot.status === 'playing'
   const canFlip = playing && !snapshot.resolving && snapshot.turnPlayerId === hostPlayerId
+  const finishedKey = snapshot.status === 'finished' ? (snapshot.finishedAt ?? 0) : null
+  const showBoard = finishedKey !== null && revealedKey === finishedKey
+  const toggleBoard = () =>
+    setRevealedKey((current) => (current === finishedKey ? null : finishedKey))
 
   return (
     <main className="app-screen safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-5xl flex-col gap-2.5 px-3 pt-2 sm:gap-3 sm:px-5 sm:pt-4">
@@ -127,36 +131,55 @@ export function HostScreen() {
         </div>
       ) : (
         <div className="mx-auto flex w-full flex-1 flex-col gap-2.5">
-          {playing && <TurnBanner snapshot={snapshot} meId={hostPlayerId} />}
-          <ScoreBoard snapshot={snapshot} meId={hostPlayerId} />
-
-          {snapshot.status === 'finished' && (
-            <FinishCard
-              snapshot={snapshot}
-              meId={hostPlayerId}
-              mode="host"
-              className="mt-1"
-              onRematch={() => {
-                unlockAudio()
-                speechService.unlock()
-                hostService.rematch(snapshot.difficulty)
-              }}
-              onLobby={() => hostService.backToLobby()}
-            />
+          {playing && (
+            <>
+              <TurnBanner snapshot={snapshot} meId={hostPlayerId} />
+              <ScoreBoard snapshot={snapshot} meId={hostPlayerId} />
+              <div className="relative flex flex-1 flex-col justify-center py-1">
+                <GridBackdrop />
+                <CardBoard
+                  snapshot={snapshot}
+                  canFlip={canFlip}
+                  onFlip={(cardId) => {
+                    unlockAudio()
+                    hostService.flip(cardId)
+                  }}
+                  className="relative"
+                />
+              </div>
+            </>
           )}
 
-          <div className="relative flex flex-1 flex-col justify-center py-1">
-            {playing && <GridBackdrop />}
-            <CardBoard
-              snapshot={snapshot}
-              canFlip={canFlip}
-              onFlip={(cardId) => {
-                unlockAudio()
-                hostService.flip(cardId)
-              }}
-              className={cn('relative', !playing && 'opacity-70')}
-            />
-          </div>
+          {snapshot.status === 'finished' && (
+            <div className="flex flex-1 flex-col justify-center gap-3 py-1">
+              <FinishCard
+                snapshot={snapshot}
+                meId={hostPlayerId}
+                mode="host"
+                boardVisible={showBoard}
+                onToggleBoard={toggleBoard}
+                onRematch={() => {
+                  setRevealedKey(null)
+                  unlockAudio()
+                  speechService.unlock()
+                  hostService.rematch(snapshot.difficulty)
+                }}
+                onLobby={() => {
+                  setRevealedKey(null)
+                  hostService.backToLobby()
+                }}
+              />
+              {showBoard && (
+                <CardBoard
+                  id="finished-board"
+                  snapshot={snapshot}
+                  canFlip={false}
+                  onFlip={() => undefined}
+                  className="relative"
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
 
